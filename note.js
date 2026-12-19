@@ -509,13 +509,13 @@
     if (/^sk-or-/.test(k)) return { p: "oa", name: "OpenRouter", base: "https://openrouter.ai/api/v1" };
     if (/^gsk_/.test(k)) return { p: "oa", name: "Groq", base: "https://api.groq.com/openai/v1" };
     if (/^xai-/.test(k)) return { p: "oa", name: "Grok", base: "https://api.x.ai/v1" };
-    if (/^AIza/.test(k)) return { p: "gemini", name: "Gemini" };
+    if (/^(AIza|AQ\.)/.test(k)) return { p: "gemini", name: "Gemini" };
     if (/^sk-/.test(k)) return { p: "oa", name: "OpenAI", base: "https://api.openai.com/v1" };
     return null;
   }
   function aiVer(id) { var m = /(\d+(?:\.\d+)?)/.exec(id); return m ? parseFloat(m[1]) : 0; }
   function aiPick(d, k) {   // কী যাচাই করে সবচেয়ে ভালো চালু মডেল বেছে নেয়
-    if (d.p === "gemini") return aiJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k)).then(function (j) {
+    if (d.p === "gemini") return aiJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k), { headers: { "x-goog-api-key": k } }).then(function (j) {
       var ms = (j.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0; }).map(function (m) { return m.name.replace(/^models\//, ""); });
       var fl = ms.filter(function (n) { return /^gemini-[\d.]+-flash$/.test(n); }).sort(function (x, y) { return aiVer(y) - aiVer(x); });
       return fl[0] || ms.filter(function (n) { return /flash/.test(n) && !/lite|preview|exp/.test(n); })[0] || ms[0] || "gemini-2.5-flash";
@@ -539,7 +539,7 @@
         body: JSON.stringify({ model: c.model, max_tokens: 8192, system: AISYS, messages: [{ role: "user", content: user }] }) })
         .then(function (j) { return (j.content || []).map(function (x) { return x.text || ""; }).join(""); });
     } else if (c.p === "gemini") {
-      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json" },
+      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: AISYS }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } }) })
         .then(function (j) { var cd = (j.candidates || [])[0] || {}; return ((cd.content || {}).parts || []).map(function (x) { return x.text || ""; }).join(""); });
     } else {
@@ -595,7 +595,7 @@
         body: JSON.stringify({ model: c.model, max_tokens: 8192, system: AGSYS, messages: msgs }) })
         .then(function (j) { return (j.content || []).map(function (x) { return x.text || ""; }).join(""); });
     } else if (c.p === "gemini") {
-      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json" },
+      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: AGSYS }] }, contents: msgs.map(function (m) { return { role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }; }), generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } }) })
         .then(function (j) { var cd = (j.candidates || [])[0] || {}; return ((cd.content || {}).parts || []).map(function (x) { return x.text || ""; }).join(""); });
     } else {
