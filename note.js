@@ -547,6 +547,21 @@
       });
     });
   }
+  /* Gemini: "চাপ বেশি/ব্যস্ত" ত্রুটি এলে একটু অপেক্ষা করে আবার চেষ্টা করে, দরকারে অন্য Gemini মডেলে যায় */
+  function aiGem(c, body) {
+    var ms = [c.model, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite"].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+    var busy = /high demand|overloaded|unavailable|try again|quota|rate|exhausted|not found|not supported|\b(404|429|500|502|503|504)\b/i;
+    var i = 0, round = 0;
+    function go() {
+      return aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(ms[i]) + ":generateContent?key=" + encodeURIComponent(c.key),
+        { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key }, body: JSON.stringify(body) }).catch(function (e) {
+        if (!busy.test(String(e && e.message || e))) throw e;
+        i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw e; }
+        return new Promise(function (r) { setTimeout(r, 1500 * (round + 1)); }).then(go);
+      });
+    }
+    return go();
+  }
   function aiCall(c, user) {
     var f;
     if (c.p === "anthropic") {
@@ -554,8 +569,7 @@
         body: JSON.stringify({ model: c.model, max_tokens: 8192, system: AISYS, messages: [{ role: "user", content: user }] }) })
         .then(function (j) { return (j.content || []).map(function (x) { return x.text || ""; }).join(""); });
     } else if (c.p === "gemini") {
-      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: AISYS }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } }) })
+      f = aiGem(c, { systemInstruction: { parts: [{ text: AISYS }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } })
         .then(function (j) { var cd = (j.candidates || [])[0] || {}; return ((cd.content || {}).parts || []).map(function (x) { return x.text || ""; }).join(""); });
     } else {
       f = aiJson(c.base.replace(/\/+$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.key },
@@ -610,8 +624,7 @@
         body: JSON.stringify({ model: c.model, max_tokens: 8192, system: AGSYS, messages: msgs }) })
         .then(function (j) { return (j.content || []).map(function (x) { return x.text || ""; }).join(""); });
     } else if (c.p === "gemini") {
-      f = aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(c.model) + ":generateContent?key=" + encodeURIComponent(c.key), { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: AGSYS }] }, contents: msgs.map(function (m) { return { role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }; }), generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } }) })
+      f = aiGem(c, { systemInstruction: { parts: [{ text: AGSYS }] }, contents: msgs.map(function (m) { return { role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }; }), generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } })
         .then(function (j) { var cd = (j.candidates || [])[0] || {}; return ((cd.content || {}).parts || []).map(function (x) { return x.text || ""; }).join(""); });
     } else {
       f = aiJson(c.base.replace(/\/+$/, "") + "/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + c.key },
