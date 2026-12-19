@@ -551,15 +551,25 @@
   function aiGem(c, body) {
     var ms = [c.model, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite"].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
     var busy = /high demand|overloaded|unavailable|try again|quota|rate|exhausted|not found|not supported|timeout|timed out|abort|failed to fetch|network|\b(404|429|500|502|503|504)\b/i;
-    var i = 0, round = 0;
+    var i = 0, round = 0, trail = [];
+    function post(url, hdr, str) {   // নেটিভ পথ (Daily Browser-এর মতো) থাকলে সেটা, নইলে fetch
+      var P = (window.Capacitor && Capacitor.Plugins || {}).NativeHttp;
+      if (P) return P.post({ url: url, headers: hdr, body: str, timeout: 30000 }).then(function (r) {
+        var j; try { j = JSON.parse(r.body); } catch (e) { j = {}; }
+        if (r.status < 200 || r.status >= 300) throw new Error(aiErr({ status: r.status }, j));
+        return j;
+      });
+      return null;
+    }
     function go() {
       /* প্রতি মডেলে সর্বোচ্চ ৩০ সেকেন্ড; সাড়া না এলে থামিয়ে পরের মডেলে (Daily Browser-এর মতো) */
       var ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 30000) : 0;
       if (window.__agSt) window.__agSt("\uD83D\uDCE4 " + ms[i] + "-\u098F \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7, \u0989\u09A4\u09CD\u09A4\u09B0\u09C7\u09B0 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE (\u09B8\u09B0\u09CD\u09AC\u09CB\u099A\u09CD\u099A \u09E9\u09E6s)");
-      return aiJson("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(ms[i]) + ":generateContent?key=" + encodeURIComponent(c.key),
-        { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined }).then(function (j) { clearTimeout(tm); return j; }, function (e) { clearTimeout(tm); throw (e && e.name === "AbortError" ? new Error("\u09B8\u09BE\u09A1\u09BC\u09BE \u09A8\u09C7\u0987 (timeout 30s)") : e); }).catch(function (e) {
-        if (!busy.test(String(e && e.message || e))) throw e;
-        i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw e; }
+      var gu = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(ms[i]) + ":generateContent?key=" + encodeURIComponent(c.key), gh = { "content-type": "application/json", "x-goog-api-key": c.key };
+      return (post(gu, gh, JSON.stringify(body)) || aiJson(gu, { method: "POST", headers: gh, body: JSON.stringify(body), signal: ac ? ac.signal : undefined })).then(function (j) { clearTimeout(tm); return j; }, function (e) { clearTimeout(tm); throw (e && e.name === "AbortError" ? new Error("\u09B8\u09BE\u09A1\u09BC\u09BE \u09A8\u09C7\u0987 (timeout 30s)") : e); }).catch(function (e) {
+        trail.push(ms[i] + ": " + String(e && e.message || e).slice(0, 70));
+        if (!busy.test(String(e && e.message || e))) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]");
+        i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]"); }
         if (window.__agSt) window.__agSt("\u26A0 Gemini \u09AC\u09CD\u09AF\u09B8\u09CD\u09A4/\u09B8\u09C0\u09AE\u09BE (" + String(e && e.message || e).slice(0, 40) + ") \u2014 " + ms[i] + " \u09AE\u09A1\u09C7\u09B2\u09C7 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE\u2026");
         return new Promise(function (r) { setTimeout(r, 1500 * (round + 1)); }).then(go);
       });

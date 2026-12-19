@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(OfflineAudioPlugin.class);
         registerPlugin(SiteOcrPlugin.class);
+        registerPlugin(NativeHttpPlugin.class);
         super.onCreate(savedInstanceState);
         try {
             WebView w = getBridge().getWebView();
