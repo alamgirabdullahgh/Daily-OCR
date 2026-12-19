@@ -532,6 +532,21 @@
       return ids.filter(function (n) { return /^(gpt-|grok-|llama)/.test(n) && !/audio|realtime|image|tts|whisper|embed/.test(n); })[0] || ids[0];
     });
   }
+  /* শুরু দেখে না চিনলে: সব কোম্পানির কাছে একসাথে যাচাই করে যেটা মানে সেটাই নেয় */
+  var AI_ALL = [
+    { p: "gemini", name: "Gemini" }, { p: "anthropic", name: "Claude" },
+    { p: "oa", name: "OpenAI", base: "https://api.openai.com/v1" }, { p: "oa", name: "OpenRouter", base: "https://openrouter.ai/api/v1" },
+    { p: "oa", name: "Groq", base: "https://api.groq.com/openai/v1" }, { p: "oa", name: "Grok", base: "https://api.x.ai/v1" },
+    { p: "oa", name: "DeepSeek", base: "https://api.deepseek.com/v1" }, { p: "oa", name: "Mistral", base: "https://api.mistral.ai/v1" }
+  ];
+  function aiProbe(k) {
+    return new Promise(function (ok, no) {
+      var left = AI_ALL.length, done = false;
+      AI_ALL.forEach(function (d) {
+        aiPick(d, k).then(function (m) { if (!done) { done = true; ok({ d: d, m: m }); } }, function () { if (--left === 0 && !done) no(new Error("none")); });
+      });
+    });
+  }
   function aiCall(c, user) {
     var f;
     if (c.p === "anthropic") {
@@ -635,7 +650,7 @@
     closePop(); var old = host.querySelector(".nt-ag"); if (old) old.remove();
     var d = document.createElement("div"); d.className = "nt-ag";
     d.innerHTML = '<div class="nt-agh"><b id="agT">\uD83E\uDDED Daily Agent</b><button type="button" id="agClr">\uD83D\uDDD1 \u099A\u09CD\u09AF\u09BE\u099F \u09B8\u09BE\u09AB</button><button type="button" id="agX">\u2715</button></div>' +
-      '<div id="agSet" class="nt-agset" hidden><input id="agK" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API key here"><button type="button" id="agSave" class="nt-aib">Save</button><div id="agKs" class="nt-ain">AI \u0995\u09C0 \u09A5\u09C7\u0995\u09C7 \u09A8\u09BF\u099C\u09C7 \u099A\u09BF\u09A8\u09C7 \u09A8\u09C7\u09DF\u0964 \u0995\u09C0 \u09B6\u09C1\u09A7\u09C1 \u098F\u0987 \u09AB\u09CB\u09A8\u09C7 \u09A5\u09BE\u0995\u09C7\u0964</div></div>' +
+      '<div id="agSet" class="nt-agset" hidden><input id="agK" type="text" style="-webkit-text-security:disc;text-security:disc" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste API key here"><button type="button" id="agPaste" class="nt-aib">Paste</button><button type="button" id="agSave" class="nt-aib">Save</button><div id="agKs" class="nt-ain">AI \u0995\u09C0 \u09A5\u09C7\u0995\u09C7 \u09A8\u09BF\u099C\u09C7 \u099A\u09BF\u09A8\u09C7 \u09A8\u09C7\u09DF\u0964 \u0995\u09C0 \u09B6\u09C1\u09A7\u09C1 \u098F\u0987 \u09AB\u09CB\u09A8\u09C7 \u09A5\u09BE\u0995\u09C7\u0964</div></div>' +
       '<div id="agMsgs" class="nt-agm"></div>' +
       '<div class="nt-agf"><div class="nt-agbox"><div id="agChips" class="nt-agchips"></div><textarea id="agIn" dir="auto" rows="3" placeholder="Give instructions"></textarea><div class="nt-agtl"><button type="button" class="nt-agic" id="agPlus" aria-label="\u09AB\u09BE\u0987\u09B2 \u09AF\u09CB\u0997 \u0995\u09B0\u09C1\u09A8">+</button><input id="agFi" type="file" multiple hidden><div class="nt-agselw"><button type="button" id="agSelb"></button><div id="agSelm" class="nt-agselm"></div></div><button type="button" id="agUn" hidden>Undo edit</button><span class="sp"></span><button type="button" id="agSend" class="nt-agsend" aria-label="Send"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div></div>';
     root().appendChild(d);
@@ -670,11 +685,18 @@
     g("agClr").onclick = function () { if (busy) return; hist = []; lsSet("dr-agchat", []); drawHist(); };
     g("agSave").onclick = function () {
       var k = g("agK").value.trim(), ks = g("agKs"); if (!k) return toast("Paste the API key");
-      var dd = aiDetect(k); if (!dd) { ks.textContent = "\u0995\u09C0 \u099A\u09BF\u09A8\u09A4\u09C7 \u09AA\u09BE\u09B0\u09BF\u09A8\u09BF\u0964 \u09B6\u09C1\u09B0\u09C1 \u09B9\u0993\u09DF\u09BE \u0989\u099A\u09BF\u09A4: AIza\u2026, sk-\u2026, sk-ant-\u2026, sk-or-\u2026, gsk_\u2026 \u09AC\u09BE xai-\u2026"; return; }
-      g("agSave").disabled = true; ks.textContent = dd.name + " \u09B6\u09A8\u09BE\u0995\u09CD\u09A4 \u09B9\u09DF\u09C7\u099B\u09C7\u0964 \u0995\u09C0 \u09AF\u09BE\u099A\u09BE\u0987 \u09B9\u099A\u09CD\u099B\u09C7\u2026";
-      aiPick(dd, k).then(function (model) {
-        lsSet("dr-ai", { p: dd.p, key: k, base: dd.base || "", model: model }); c = aiCfg(); title(); setOpen(false); g("agSave").disabled = false; drawHist(); toast(dd.name + " ready");
-      }).catch(function (e) { g("agSave").disabled = false; ks.textContent = dd.name + " \u0995\u09C0 \u09A8\u09C7\u09DF\u09A8\u09BF: " + (e && e.message || e); });
+      g("agSave").disabled = true; ks.textContent = "\u0995\u09C0 \u09AF\u09BE\u099A\u09BE\u0987 \u09B9\u099A\u09CD\u099B\u09C7\u2026";
+      var dd = aiDetect(k);
+      (dd ? aiPick(dd, k).then(function (m) { return { d: dd, m: m }; }) : aiProbe(k)).then(function (r) {
+        lsSet("dr-ai", { p: r.d.p, key: k, base: r.d.base || "", model: r.m }); c = aiCfg(); title(); setOpen(false); g("agSave").disabled = false; drawHist(); toast(r.d.name + " ready");
+      }).catch(function (e) {
+        g("agSave").disabled = false;
+        ks.textContent = dd ? dd.name + " \u0995\u09C0 \u09A8\u09C7\u09DF\u09A8\u09BF: " + (e && e.message || e) : "\u0995\u09C0\u099F\u09BE \u0995\u09CB\u09A8\u09CB \u0995\u09CB\u09AE\u09CD\u09AA\u09BE\u09A8\u09BF \u09AE\u09BE\u09A8\u099B\u09C7 \u09A8\u09BE\u0964 \u09AA\u09C1\u09B0\u09CB \u0995\u09C0 \u09A0\u09BF\u0995\u09AE\u09A4\u09CB \u09AC\u09B8\u09C7\u099B\u09C7\u09A8 \u0995\u09BF \u09A8\u09BE, \u0987\u09A8\u09CD\u099F\u09BE\u09B0\u09A8\u09C7\u099F \u0986\u099B\u09C7 \u0995\u09BF \u09A8\u09BE \u09A6\u09C7\u0996\u09C1\u09A8\u0964";
+      });
+    };
+    g("agPaste").onclick = function () {
+      var f = g("agK");
+      try { navigator.clipboard.readText().then(function (v) { f.value = String(v || "").trim(); f.focus(); }, function () { f.focus(); toast("\u0998\u09B0\u099F\u09BE\u09DF \u099A\u09C7\u09AA\u09C7 \u09A7\u09B0\u09C7 Paste \u099A\u09BE\u09AA\u09C1\u09A8"); }); } catch (e) { f.focus(); }
     };
     title(); setOpen(false); drawHist();
     /* ---- নোটের টুল ---- */
