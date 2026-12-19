@@ -557,6 +557,7 @@
         { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": c.key }, body: JSON.stringify(body) }).catch(function (e) {
         if (!busy.test(String(e && e.message || e))) throw e;
         i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw e; }
+        if (window.__agSt) window.__agSt("\u26A0 Gemini \u09AC\u09CD\u09AF\u09B8\u09CD\u09A4/\u09B8\u09C0\u09AE\u09BE (" + String(e && e.message || e).slice(0, 40) + ") \u2014 " + ms[i] + " \u09AE\u09A1\u09C7\u09B2\u09C7 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE\u2026");
         return new Promise(function (r) { setTimeout(r, 1500 * (round + 1)); }).then(go);
       });
     }
@@ -794,22 +795,27 @@
       if (msgs.length && msgs[0].role !== "user") msgs.shift();
       msgs.push({ role: "user", content: ctx + (att ? att + "\n\n" : "") + text });
       msgs = msgs.reduce(function (o, m) { var l = o[o.length - 1]; if (l && l.role === m.role) l.content += "\n\n" + m.content; else o.push({ role: m.role, content: m.content }); return o; }, []);
-      var step = 0, wait = bubble("sys", "\u2026");
+      var step = 0, wait = bubble("sys", "\u2026"), ph = "\uD83D\uDCE4 \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u099A\u09CD\u099B\u09C7", ps = Date.now(), t0 = Date.now(), pname = (aiDetect(c.key) || {}).name || "AI";
+      function setPh(m) { ph = m; ps = Date.now(); if (wait && wait.isConnected) wait.textContent = ph + " \u00B7 0s"; }
+      var tick = setInterval(function () { if (wait && wait.isConnected) wait.textContent = ph + " \u00B7 " + Math.round((Date.now() - ps) / 1000) + "s (\u09AE\u09CB\u099F " + Math.round((Date.now() - t0) / 1000) + "s)"; }, 1000);
+      window.__agSt = setPh; setPh(ph);
       function fin(say, err) {
-        wait.remove(); var t = say || (err ? "\u26A0 " + err : "\u2705"); bubble(err ? "err" : "a", t); if (!err) hist.push({ r: "a", t: t }); lsSet("dr-agchat", hist.slice(-40)); setBusy(false);
+        clearInterval(tick); window.__agSt = null; wait.remove(); var t = say || (err ? "\u26A0 " + err : "\u2705"); bubble(err ? "err" : "a", t); if (!err) hist.push({ r: "a", t: t }); lsSet("dr-agchat", hist.slice(-40)); setBusy(false);
       }
       (function loop() {
         if (stop) return fin("\u09A5\u09BE\u09AE\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7\u0964");
         if (++step > 10) return fin("\u09AC\u09C7\u09B6\u09BF \u09A7\u09BE\u09AA \u09B9\u09DF\u09C7 \u0997\u09C7\u099B\u09C7, \u09A5\u09BE\u09AE\u09BF\u09DF\u09C7 \u09A6\u09BF\u09B2\u09BE\u09AE\u0964 \u0986\u09AC\u09BE\u09B0 \u09B2\u09BF\u0996\u09C7 \u0995\u09BE\u099C\u099F\u09BE \u099A\u09BE\u09B2\u09BF\u09DF\u09C7 \u09A8\u09BF\u09A8\u0964");
-        agCall(c, msgs).then(function (out) {
+        setPh("\uD83D\uDCE4 \u09A7\u09BE\u09AA " + step + ": " + pname + "-\u0995\u09C7 \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7, \u0989\u09A4\u09CD\u09A4\u09B0\u09C7\u09B0 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE");
+        Promise.race([agCall(c, msgs), new Promise(function (_, no) { setTimeout(function () { no(new Error("\u09E8 \u09AE\u09BF\u09A8\u09BF\u099F\u09C7\u0993 \u09B8\u09BE\u09A1\u09BC\u09BE \u0986\u09B8\u09C7\u09A8\u09BF (\u09A8\u09C7\u099F\u0993\u09DF\u09BE\u09B0\u09CD\u0995 \u09AC\u09BE \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u09B8\u09AE\u09B8\u09CD\u09AF\u09BE)")); }, 120000); })]).then(function (out) {
+          setPh("\uD83D\uDCE5 \u0989\u09A4\u09CD\u09A4\u09B0 \u09AA\u09C7\u09DF\u09C7\u099B\u09BF, \u09AA\u09DC\u099B\u09BF");
           var p = agParse(out);
           if (!p.calls.length) return fin(p.say || "\u2705");
-          if (p.say) { wait.remove(); bubble("a", p.say); wait = bubble("sys", "\u2026"); }
+          if (p.say) { wait.remove(); bubble("a", p.say); wait = bubble("sys", "\u2026"); setPh(ph); }
           msgs.push({ role: "assistant", content: out });
           var res = [], pr = Promise.resolve();
           p.calls.slice(0, 6).forEach(function (a) {
             pr = pr.then(function () {
-              if (stop) return; wait.textContent = "\u2699 " + label(a);
+              if (stop) return; setPh("\u2699 \u099F\u09C1\u09B2 \u099A\u09B2\u099B\u09C7: " + label(a));
               return runTool(a).then(function (r) { res.push("<result tool=\"" + a.name + "\">\n" + r + "\n</result>"); }, function (e) { res.push("<result tool=\"" + a.name + "\">\nError: " + (e && e.message || e) + "\n</result>"); });
             });
           });
