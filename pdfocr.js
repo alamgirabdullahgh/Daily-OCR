@@ -37,20 +37,6 @@
   }
 
   /* ---------- মূল কাজ ---------- */
-  function badText(t) { var b = (t.match(/[\u0000\uE000-\uF8FF\uFFFD\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length; return b > t.length * 0.02; }
-  /* PDF-এর ভেতরের বাংলা জট পাকানো কিনা: শব্দের শুরুতে কার/হসন্ত, পরপর দুই কার, বা হসন্তের পর কার থাকলে শব্দটি ভাঙা; ২%-এর বেশি (অন্তত ৩টি) হলে OCR-এ পাঠানো হয় */
-function brokenBangla(t) {
-  var w = String(t).normalize("NFC").match(/[\u0980-\u09FF\u200C\u200D]+/g) || [];
-  var n = w.filter(function (x) { return /^[\u09BE-\u09CD\u09D7]|[\u09BE-\u09CC\u09D7]{2}|\u09CD[\u09BE-\u09CD]/.test(x); }).length;
-  return n >= 3 && n > w.length * 0.02;
-}
-function textLayer(pg) {
-    return pg.getTextContent().then(function (tc) {
-      var out = ""; tc.items.forEach(function (it) { out += it.str + (it.hasEOL ? "\n" : ""); });
-      out = out.replace(/[ \t]+\n/g, "\n").trim();
-      return out.length >= 40 && !badText(out) && !brokenBangla(out) ? out : "";
-    }).catch(function () { return ""; });
-  }
   function renderCanvas(pg) {
     var v1 = pg.getViewport({ scale: 1 }), sc = Math.max(1, Math.min(2.5, 1500 / v1.width)), v = pg.getViewport({ scale: sc });
     var cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
@@ -62,7 +48,7 @@ function textLayer(pg) {
     var pdf = o.pdf, total = o.to || pdf.numPages, text = o.text, title = o.title, noteId = o.noteId, failMsg = "";
     var rendCnt = 0, halt = false, thumbs = {}, lastErr = {}, retrying = {};
     function stp() { return run.stop || halt; }
-    var useLayer = true, res = {}, nextSave = o.from, doneCnt = 0, lastSaved = o.from, t0 = Date.now();
+    var res = {}, nextSave = o.from, doneCnt = 0, lastSaved = o.from, t0 = Date.now();
     function save(next, done) {
       return window.DRNOTE.put({ id: noteId || undefined, title: title, text: text, ocr: o.part ? undefined : { total: total, next: next, lang: "ara+ben+eng", done: !!done } }).then(function (id) { noteId = id; if (o.onNote) o.onNote(id); });
     }
@@ -122,7 +108,7 @@ function textLayer(pg) {
     }
     async function one(n) {
       try {
-        var pg = await pdf.getPage(n), t = useLayer ? await textLayer(pg) : "";
+        var pg = await pdf.getPage(n), t = "";
         if (!t) {
           try { var sj = await rl(function () { return siteJpg(n); }); if (sj) { thumbs[n] = sj; rendCnt++; if (rendCnt === cnt) tConv = Math.round((Date.now() - t0) / 1000); barUp(); pathCnt.site++; t = await onl(sj, n); } } catch (e) { if (stp()) throw e; t = ""; p2jErr = p2jErr || String(e && e.message || e).slice(0, 90); }
         }
@@ -633,7 +619,8 @@ function textLayer(pg) {
       '<div class="po-bar"><i></i></div>' +
       '<div class="po-meth"><button type="button" class="po-mb" data-m="img">PDF to JPG</button><button type="button" class="po-mb" data-m="jpg">PDF/JPG to TEXT</button></div></div>' +
 '</div></div>';
-    $(".po-view").onclick = function () { if (!run) $(".po-file").click(); };
+    /* শুধু খালি প্রিভিউ স্ক্রিনে চাপলে ফাইল বাছাই; কিছু থাকলে আগে Reset */
+  $(".po-view").onclick = function () { if (!run && this.querySelector(".po-free")) $(".po-file").click(); };
     window.addEventListener("resize", fit); try { window.visualViewport && window.visualViewport.addEventListener("resize", fit); } catch (e) {}
     vwRefresh();
     function picked(inp) {
