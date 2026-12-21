@@ -90,9 +90,20 @@ jobs:
               </application>'''
           m=m.replace('</application>',comp,1)
           open('android/app/src/main/AndroidManifest.xml','w').write(m)
+          g=open('android/app/build.gradle').read()
+          g=g.replace('minifyEnabled false','minifyEnabled true').replace('shrinkResources false','shrinkResources true')
+          g=g.replace('defaultConfig {','defaultConfig {\n        resConfigs "en", "bn"',1)
+          open('android/app/build.gradle','w').write(g)
+          open('android/app/proguard-rules.pro','a').write("""
+          -keep class com.dailyruqyah.pdfocr.** { *; }
+          -keep class com.getcapacitor.** { *; }
+          -keep class org.apache.cordova.** { *; }
+          -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+          -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+          """)
           PY
           grep -n "versionCode\|versionName\|signingConfig" android/app/build.gradle
-      - name: Build release APK (same fixed key, no code shrinking)
+      - name: Build release APK (same fixed key, code shrinking on)
         run: |
           cd android && chmod +x gradlew
           printf 'org.gradle.parallel=true\norg.gradle.caching=true\nkotlin.compiler.execution.strategy=in-process\norg.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC\n' >> gradle.properties
