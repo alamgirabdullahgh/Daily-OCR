@@ -229,12 +229,11 @@
   }
   function runBook(title, meth) {
     if (!rv) return; var c = $(".po-cur"); c.hidden = false; rv.meth = meth; rv.cnt = 0;
-    c.innerHTML = '<div class="po-bk"><b></b><span class="po-bs"></span>' + (meth === "img" ? '<div class="po-hb"><button type="button" class="po-hall" hidden>⬇ Download All</button><button type="button" class="po-hzip" hidden>🗜 ZIP</button></div>' : '<button type="button" class="po-bn" hidden>📒 Open Note</button>') + '</div><div class="' + (meth === "img" ? "po-grid" : "po-cards") + '"></div>';
+    c.innerHTML = '<div class="po-bk"><b></b><span class="po-bs"></span>' + (meth === "img" ? '<div class="po-hb"><button type="button" class="po-hall" hidden>⬇ Download All</button><button type="button" class="po-hzip" hidden>🗜 ZIP</button></div>' : '') + '</div><div class="' + (meth === "img" ? "po-grid" : "po-cards") + '"></div>';
     c.querySelector("b").textContent = title; runBs(meth === "img" ? "Making images…" : "Extracting text…");
     $(".po-view").scrollTop = 0;
   }
   function runBs(t) { var e = $(".po-cur .po-bs"); if (e) e.textContent = " — " + t; }
-  function runNote(id) { var b = $(".po-cur .po-bn"); if (!b || !id) return; b.hidden = false; b.onclick = function () { location.hash = "#note/" + id; }; }
   function copyText(t, btn) {
     function ok() { var o = btn.textContent; btn.textContent = "✅ Copied"; setTimeout(function () { btn.textContent = o; }, 1600); }
     function fb() { try { var a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); ok(); } catch (e) {} }
@@ -515,7 +514,7 @@
             });
           });
         });
-      }).then(function (j) { if (j.skip) return { skip: true, title: j.title, noteId: j.noteId }; runBook(j.title, j.meth); j.onNote = runNote; return j.meth === "img" ? imgJob(j) : ocrJob(j); });
+      }).then(function (j) { if (j.skip) return { skip: true, title: j.title, noteId: j.noteId }; runBook(j.title, j.meth); return j.meth === "img" ? imgJob(j) : ocrJob(j); });
     }
 
     function report(r) {
@@ -531,7 +530,7 @@
       if (r.fin) { $(".po-bar i").style.width = "100%"; status("✅ Done — saved to Note “" + r.title + "” (" + bn(r.cnt) + " pages, " + bn(m) + "m " + bn(sc) + "s" + ")"); }
       else if (r.err) status("⚠ Stopped — " + r.err + ". Done up to page " + bn(r.next - 1) + "; try again later.", true);
       else status("Stopped — saved to Note up to page " + bn(r.next - 1) + ". Start again with the same file to continue.");
-      $(".po-open").textContent = "📝 Open Note"; $(".po-open").hidden = !r.noteId || !!$(".po-cur .po-bn:not([hidden])"); /* উপরের কার্ডে বোতাম থাকলে নিচেরটা নয় */ $(".po-open").onclick = function () { location.hash = "#note/" + r.noteId; };
+      $(".po-open").textContent = "📝 Open Note"; $(".po-open").hidden = !r.noteId; $(".po-open").onclick = function () { location.hash = "#note/" + r.noteId; };
     }
 
     if (!batch && segs.length > 1) {
