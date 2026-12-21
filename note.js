@@ -567,7 +567,7 @@
         if (!busy.test(String(e && e.message || e))) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]");
         i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]"); }
         if (window.__agSt) window.__agSt("\u26A0 Gemini \u09AC\u09CD\u09AF\u09B8\u09CD\u09A4/\u09B8\u09C0\u09AE\u09BE (" + String(e && e.message || e).slice(0, 40) + ") \u2014 " + ms[i] + " \u09AE\u09A1\u09C7\u09B2\u09C7 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE\u2026");
-        return new Promise(function (r) { setTimeout(r, 1500 * (round + 1)); }).then(go);
+        return new Promise(function (r) { setTimeout(r, 15000); }).then(go);
       });
     }
     return go();
@@ -838,7 +838,7 @@
         if (stop) return fin("\u09A5\u09BE\u09AE\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7\u0964");
         if (++step > 10) return fin("\u09AC\u09C7\u09B6\u09BF \u09A7\u09BE\u09AA \u09B9\u09DF\u09C7 \u0997\u09C7\u099B\u09C7, \u09A5\u09BE\u09AE\u09BF\u09DF\u09C7 \u09A6\u09BF\u09B2\u09BE\u09AE\u0964 \u0986\u09AC\u09BE\u09B0 \u09B2\u09BF\u0996\u09C7 \u0995\u09BE\u099C\u099F\u09BE \u099A\u09BE\u09B2\u09BF\u09DF\u09C7 \u09A8\u09BF\u09A8\u0964");
         setPh("\uD83D\uDCE4 \u09A7\u09BE\u09AA " + step + ": " + pname + "-\u0995\u09C7 \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7, \u0989\u09A4\u09CD\u09A4\u09B0\u09C7\u09B0 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE");
-        Promise.race([agCall(c, msgs), new Promise(function (_, no) { setTimeout(function () { no(new Error("\u09E9 \u09AE\u09BF\u09A8\u09BF\u099F\u09C7\u0993 \u09B8\u09BE\u09A1\u09BC\u09BE \u0986\u09B8\u09C7\u09A8\u09BF (\u09A8\u09C7\u099F\u0993\u09DF\u09BE\u09B0\u09CD\u0995 \u09AC\u09BE \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u09B8\u09AE\u09B8\u09CD\u09AF\u09BE)")); }, 170000); })]).then(function (out) {
+        Promise.race([agCall(c, msgs), new Promise(function (_, no) { setTimeout(function () { no(new Error("\u09ED \u09AE\u09BF\u09A8\u09BF\u099F\u09C7\u0993 \u09B8\u09BE\u09A1\u09BC\u09BE \u0986\u09B8\u09C7\u09A8\u09BF (\u09A8\u09C7\u099F\u0993\u09DF\u09BE\u09B0\u09CD\u0995 \u09AC\u09BE \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u09B8\u09AE\u09B8\u09CD\u09AF\u09BE)")); }, 420000); })]).then(function (out) {
           setPh("\uD83D\uDCE5 \u0989\u09A4\u09CD\u09A4\u09B0 \u09AA\u09C7\u09DF\u09C7\u099B\u09BF, \u09AA\u09DC\u099B\u09BF");
           var p = agParse(out), cut = p.say.indexOf("<tool ");
           if (cut >= 0) {

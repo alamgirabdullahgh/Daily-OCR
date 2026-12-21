@@ -191,6 +191,8 @@ public class NativeHttpPlugin extends Plugin {
             while (again) {
                 again = false;
                 if (tried >= 14 || System.currentTimeMillis() > deadline) break;
+                // মডেল বদলানো/আবার চেষ্টার আগে ১৫ সেকেন্ড বিরতি (বিরতিটা মোট সময়সীমার বাইরে)
+                if (!lastErr.isEmpty()) { Thread.sleep(15000); deadline += 15000; }
                 tried++;
                 HttpURLConnection cn = null;
                 try {
