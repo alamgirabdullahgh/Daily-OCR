@@ -437,9 +437,51 @@
   }
   var sel = [];
   /* পদ্ধতির বোতাম: চলার সময় সব বন্ধ; ছবি বাছা থাকলে "PDF to JPG" ধূসর (ছবি তো আগে থেকেই JPG) */
+  /* ---------- ছবি → PDF: প্রতিটি ছবি এক পৃষ্ঠা (A4-এর প্রস্থ, উচ্চতা ছবির অনুপাতে) ---------- */
+  function pdfFromJpgs(pages) { /* pages: [{data: Uint8Array, w, h}]; JPEG হুবহু বসে, লাইব্রেরি লাগে না */
+    var enc = new TextEncoder(), parts = [], off = 0, xref = [], kids = [];
+    function put(x) { var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); off += u.length; }
+    function obj(id, body, stream) { xref[id] = off; put(id + " 0 obj\n" + body + "\n"); if (stream) { put("stream\n"); put(stream); put("\nendstream\n"); } put("endobj\n"); }
+    put("%PDF-1.4\n");
+    pages.forEach(function (p, i) {
+      var id = 3 + i * 3, W = 595, H = Math.round(595 * p.h / p.w * 100) / 100, draw = "q " + W + " 0 0 " + H + " 0 0 cm /I Do Q";
+      kids.push(id + " 0 R");
+      obj(id, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + W + " " + H + "]/Resources<</XObject<</I " + (id + 2) + " 0 R>>>>/Contents " + (id + 1) + " 0 R>>");
+      obj(id + 1, "<</Length " + draw.length + ">>", draw);
+      obj(id + 2, "<</Type/XObject/Subtype/Image/Width " + p.w + "/Height " + p.h + "/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length " + p.data.length + ">>", p.data);
+    });
+    obj(1, "<</Type/Catalog/Pages 2 0 R>>");
+    obj(2, "<</Type/Pages/Kids[" + kids.join(" ") + "]/Count " + kids.length + ">>");
+    var n = 3 + pages.length * 3, x = off;
+    put("xref\n0 " + n + "\n0000000000 65535 f \n");
+    for (var k = 1; k < n; k++) put(("000000000" + xref[k]).slice(-10) + " 00000 n \n");
+    put("trailer\n<</Size " + n + "/Root 1 0 R>>\nstartxref\n" + x + "\n%%EOF");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  async function jpgToPdf(files) {
+    if (run) return;
+    run = { stop: false }; mBtns(true); $(".po-open").hidden = true; $(".po-bar i").style.width = "0%";
+    try {
+      var pages = [];
+      for (var i = 0; i < files.length; i++) {
+        status("Making PDF " + bn(i + 1) + " / " + bn(files.length));
+        var bm = await createImageBitmap(files[i]), sc = Math.min(1, Math.sqrt(16e6 / (bm.width * bm.height)));
+        var cv = document.createElement("canvas"); cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc);
+        var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(bm, 0, 0, cv.width, cv.height); bm.close();
+        var bl = await new Promise(function (ok) { cv.toBlob(ok, "image/jpeg", 0.9); });
+        if (!bl) throw new Error("No image");
+        pages.push({ data: new Uint8Array(await bl.arrayBuffer()), w: cv.width, h: cv.height }); cv.width = cv.height = 0;
+        $(".po-bar i").style.width = Math.round((i + 1) / files.length * 100) + "%";
+      }
+      var nm = (cleanName(files[0].name.replace(/\.[a-z0-9]+$/i, "")) || "images") + ".pdf";
+      await saveOut(pdfFromJpgs(pages), nm);
+      status("✅ PDF saved — “" + nm + "” (" + bn(pages.length) + " pages, Downloads › DailyRuqyah)");
+    } catch (e) { status("⚠ PDF failed: " + (e && e.message || e), true); }
+    run = null; mBtns(false);
+  }
   function mBtns(busy) {
     var f = pickedFiles(), isI = !!(f.length && /^image\//.test(f[0].type || ""));
-    Array.prototype.forEach.call(box.querySelectorAll(".po-mb"), function (b) { b.disabled = !!busy || (isI && b.getAttribute("data-m") === "img"); });
+    Array.prototype.forEach.call(box.querySelectorAll(".po-mb"), function (b) { b.disabled = !!busy; if (b.getAttribute("data-m") === "img") b.textContent = isI ? "JPG to PDF" : "PDF to JPG"; });
   }
   function isPdf(x) { return /^application\/pdf/.test(x.type || "") || /\.pdf$/i.test(x.name || ""); }
   function byName(a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }
@@ -609,7 +651,7 @@
     $(".po-file").onchange = function () { picked(this); };
     try { localStorage.removeItem("drPoGk"); localStorage.removeItem("drPoEng"); } catch (e) {}
     $(".po-pl").oninput = function () { pvUpdate(); };
-    Array.prototype.forEach.call(box.querySelectorAll(".po-mb"), function (b) { b.onclick = function () { if (!b.disabled) { start(b.getAttribute("data-m")); if (run) b.classList.add("run"); } }; });
+    Array.prototype.forEach.call(box.querySelectorAll(".po-mb"), function (b) { b.onclick = function () { if (b.disabled) return; var f = pickedFiles(); if (b.getAttribute("data-m") === "img" && f.length && /^image\//.test(f[0].type || "")) { jpgToPdf(f); return; } start(b.getAttribute("data-m")); if (run) b.classList.add("run"); }; });
     pvUpdate();
     /* রিসেট: বাছাই-করা ফাইল, অগ্রগতি, ফল সব সাফ; চলার সময় নয় */
     $(".po-reset").onclick = function () {
