@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [shrink-test]
     paths-ignore: ["README.md", "CLAUDE.md", "*.md", "tools/handoff/**"]
   workflow_dispatch:
 permissions:
@@ -90,6 +90,17 @@ jobs:
               </application>'''
           m=m.replace('</application>',comp,1)
           open('android/app/src/main/AndroidManifest.xml','w').write(m)
+          g=open('android/app/build.gradle').read()
+          g=g.replace('minifyEnabled false','minifyEnabled true').replace('shrinkResources false','shrinkResources true')
+          g=g.replace('defaultConfig {','defaultConfig {\n        resConfigs "en", "bn"',1)
+          open('android/app/build.gradle','w').write(g)
+          open('android/app/proguard-rules.pro','a').write("""
+          -keep class com.dailyruqyah.pdfocr.** { *; }
+          -keep class com.getcapacitor.** { *; }
+          -keep class org.apache.cordova.** { *; }
+          -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+          -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+          """)
           PY
           grep -n "versionCode\|versionName\|signingConfig" android/app/build.gradle
       - name: Build release APK (same fixed key, no code shrinking)
@@ -102,5 +113,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk PDF-to-OCR.apk
-          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create "v1.0.${{ github.run_number }}" PDF-to-OCR.apk --title "PDF to OCR v1.0.${{ github.run_number }}" --notes "ডাউনলোড করে ফোনে ইনস্টল করুন। অ্যাপের ভেতর থেকেও নিজে আপডেট হয়।" --latest
+          gh release create "v1.0.${{ github.run_number }}" PDF-to-OCR.apk --target "${{ github.sha }}" --title "TEST shrink v1.0.${{ github.run_number }}" --notes "পরীক্ষামূলক (কোড ছাঁটাই)" --prerelease --latest=false
