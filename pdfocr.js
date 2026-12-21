@@ -37,13 +37,6 @@
   }
 
   /* ---------- মূল কাজ ---------- */
-  /* ফলাফল-কার্ডের ছোট ছবি */
-  function thumbUrl(pg) {
-    var v1 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 220 / v1.width }), cv = document.createElement("canvas");
-    cv.width = Math.round(v.width); cv.height = Math.round(v.height);
-    var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
-    return pg.render({ canvasContext: ctx, viewport: v }).promise.then(function () { return cv.toDataURL("image/jpeg", 0.8); });
-  }
   /* PDF → JPG: 150 DPI, মান ০.৮ (খুব বড় পাতা ১.৬ কোটি পিক্সেলে সীমিত) */
   async function pageJpg(pdf, n) {
     var pg = await pdf.getPage(n), v = pg.getViewport({ scale: 150 / 72 }), px = v.width * v.height;
@@ -56,13 +49,6 @@
     if (!b) throw new Error("No image");
     return b;
   }
-  function renderCanvas(pg) {
-    var v1 = pg.getViewport({ scale: 1 }), sc = Math.max(1, Math.min(2.5, 1500 / v1.width)), v = pg.getViewport({ scale: sc });
-    var cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
-    var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
-    return pg.render({ canvasContext: ctx, viewport: v }).promise.then(function () { return cv; });
-  }
-
   async function ocrJob(o) {
     var pdf = o.pdf, total = o.to || pdf.numPages, text = o.text, title = o.title, noteId = o.noteId, failMsg = "";
     var halt = false, thumbs = {}, lastErr = {}, retrying = {};
@@ -76,7 +62,7 @@
     function tick() {
       if (dead || !run || run.stop) return;
       var el = Math.round((Date.now() - t0) / 1000), left = doneCnt ? Math.round(el / doneCnt * (cnt - doneCnt)) : 0;
-      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · PDF " + bn(pathCnt.pdf) + ", Image " + bn(pathCnt.canvas) + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
+      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · Image " + bn(pathCnt.image) + ", PDF " + bn(pathCnt.pdf) + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
     }
     var tkr = 0;
     var rq = 0, rw = [];
@@ -115,16 +101,18 @@
       var d = await window.PDFLib.PDFDocument.create(), cp = await d.copyPages(srcDoc, [n - 1]); d.addPage(cp[0]);
       return await d.saveAsBase64();
     }
-    var pathCnt = { pdf: 0, canvas: 0 };
+    var pathCnt = { image: 0, pdf: 0 };
     async function one(n) {
       try {
         var pg = await pdf.getPage(n), t = "";
+        /* আগে পাতা → JPG (150 DPI, মান ০.৮) → OCR; লেখা না এলে এক-পৃষ্ঠার PDF */
+        try {
+          var du = await rl(async function () { var bl = await pageJpg(pdf, n); return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result)); }; fr.onerror = no; fr.readAsDataURL(bl); }); });
+          thumbs[n] = du; pathCnt.image++; barUp(); t = await onl(du, n);
+        } catch (e) { if (stp() || (e && e.fatal)) throw e; t = ""; lastErr[n] = "Page " + bn(n) + ": " + (e && e.message || e); }
         if (!t) {
-          try { var pb = await rl(function () { return pagePdf(n); }); if (pb) { pathCnt.pdf++; t = await onl(pb, n, "pdf"); if (t) { thumbs[n] = await rl(function () { return thumbUrl(pg); }).catch(function () { return ""; }); } } } catch (e) { if (stp()) throw e; t = ""; }
-        }
-        if (!t) {
-          var du = await rl(async function () { var c0 = await renderCanvas(pg); var u = c0.toDataURL("image/jpeg", 0.85); c0.width = c0.height = 0; return u; });
-          thumbs[n] = du; pathCnt.canvas++; barUp(); t = await onl(du, n);
+          var pb = await rl(function () { return pagePdf(n); });
+          if (pb) { pathCnt.pdf++; t = await onl(pb, n, "pdf"); }
         }
         pg.cleanup(); return t;
       } catch (e) { if (e && e.fatal) throw e; lastErr[n] = "Page " + bn(n) + ": " + (e && e.message || e); return null; }
