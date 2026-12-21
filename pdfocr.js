@@ -38,11 +38,17 @@
 
   /* ---------- মূল কাজ ---------- */
   function badText(t) { var b = (t.match(/[\u0000\uE000-\uF8FF\uFFFD\uFB50-\uFDFF\uFE70-\uFEFF]/g) || []).length; return b > t.length * 0.02; }
-  function textLayer(pg) {
+  /* PDF-এর ভেতরের বাংলা জট পাকানো কিনা: শব্দের শুরুতে কার/হসন্ত, পরপর দুই কার, বা হসন্তের পর কার থাকলে শব্দটি ভাঙা; ২%-এর বেশি (অন্তত ৩টি) হলে OCR-এ পাঠানো হয় */
+function brokenBangla(t) {
+  var w = String(t).normalize("NFC").match(/[\u0980-\u09FF\u200C\u200D]+/g) || [];
+  var n = w.filter(function (x) { return /^[\u09BE-\u09CD\u09D7]|[\u09BE-\u09CC\u09D7]{2}|\u09CD[\u09BE-\u09CD]/.test(x); }).length;
+  return n >= 3 && n > w.length * 0.02;
+}
+function textLayer(pg) {
     return pg.getTextContent().then(function (tc) {
       var out = ""; tc.items.forEach(function (it) { out += it.str + (it.hasEOL ? "\n" : ""); });
       out = out.replace(/[ \t]+\n/g, "\n").trim();
-      return out.length >= 40 && !badText(out) ? out : "";
+      return out.length >= 40 && !badText(out) && !brokenBangla(out) ? out : "";
     }).catch(function () { return ""; });
   }
   function renderCanvas(pg) {
