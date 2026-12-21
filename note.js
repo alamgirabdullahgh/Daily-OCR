@@ -622,6 +622,7 @@
     "append_note (attrs: id or title; BODY = text to add at the end).",
     "replace_text (attrs: id or title, all=\"yes\" optional; BODY = text to find, then a line with only <<<WITH>>>, then the replacement) - replaces text inside a note.",
     "trash_note (attrs: id or title) - moves a note to Trash (can be restored).",
+    "edit_long_note (attrs: id or title; BODY = the editing instruction) - proofreads, fixes spelling/spacing or reformats a WHOLE note part by part and saves it. Always use this for whole-note edits of notes longer than 6000 characters.",
     "web_search (attrs: query) - searches the web and returns result snippets.",
     "fetch_url (attrs: url) - returns the readable text of a web page.",
     "Rules: read a note before editing it. For small changes use replace_text or append_note instead of rewriting the whole note. Never remove content the user did not ask to remove. When you save facts found online, keep the source URL beside them. Do not invent facts: search first if unsure."
@@ -773,7 +774,29 @@
         var now = Date.now(), m = { id: nid(), created: now, updated: now, t: a.title || "", sep: 1 }; if (L.cat && !L.trash) m.cat = L.cat;
         return putNote(m, a.body || "").then(function () { changed = true; undo.push({ id: m.id, text: "", t: m.t }); g("agUn").hidden = false; g("agUn").textContent = "Undo edit (" + undo.length + ")"; return "Created note " + m.id; });
       }
-      if (n === "write_note") return find(a).then(function (m) { if (!m) return NF; return save(m, a.body || "", a.newtitle != null ? a.newtitle : null).then(function () { return "Saved (" + (a.body || "").length + " chars)."; }); });
+      if (n === "write_note") return find(a).then(function (m) { if (!m) return NF; return textOf(m).then(function (old) { if (old.length > 14000) return "Not saved: this note is too long for write_note. Use edit_long_note or replace_text."; return save(m, a.body || "", a.newtitle != null ? a.newtitle : null).then(function () { return "Saved (" + (a.body || "").length + " chars)."; }); }); });
+      if (n === "edit_long_note") return find(a).then(function (m) {
+        if (!m) return NF;
+        return textOf(m).then(function (old) {
+          var parts = aiChunks(old, 4000), out = [], i = 0;
+          function next() {
+            if (stop) return "Stopped. The note was not changed.";
+            if (i >= parts.length) return textOf(m).then(function (now) {
+              if (now !== old) return "The note was changed while editing, so nothing was saved.";
+              return save(m, out.join(""), null).then(function () { return "Saved all " + parts.length + " parts."; });
+            });
+            var p = parts[i], core = p.trim();
+            if (!core) { out.push(p); i++; return next(); }
+            if (window.__agSt) window.__agSt("\u270D \u0985\u0982\u09B6 " + (i + 1) + "/" + parts.length + " \u09A0\u09BF\u0995 \u0995\u09B0\u099B\u09BF");
+            return aiCall(c, "Instruction: " + (a.body || "Fix spelling and spacing") + "\n(This is one part of a longer note; return the whole part, do not summarise or drop anything.)\n\n---TEXT---\n" + core).then(function (r) {
+              r = String(r).trim();
+              if (r.length < core.length * 0.7) return "Part " + (i + 1) + " came back incomplete, so the note was not changed.";
+              out.push(p.slice(0, p.indexOf(core)) + r + p.slice(p.indexOf(core) + core.length)); i++; return next();
+            });
+          }
+          return next();
+        });
+      });
       if (n === "append_note") return find(a).then(function (m) { if (!m) return NF; return textOf(m).then(function (t) { return save(m, t + (t && !/\n$/.test(t) ? "\n" : "") + (a.body || ""), null); }).then(function () { return "Appended."; }); });
       if (n === "replace_text") return find(a).then(function (m) {
         if (!m) return NF; var i = String(a.body || "").indexOf("\n<<<WITH>>>"), fnd, rep;
@@ -817,7 +840,11 @@
         setPh("\uD83D\uDCE4 \u09A7\u09BE\u09AA " + step + ": " + pname + "-\u0995\u09C7 \u09AA\u09BE\u09A0\u09BE\u09A8\u09CB \u09B9\u09DF\u09C7\u099B\u09C7, \u0989\u09A4\u09CD\u09A4\u09B0\u09C7\u09B0 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE");
         Promise.race([agCall(c, msgs), new Promise(function (_, no) { setTimeout(function () { no(new Error("\u09E9 \u09AE\u09BF\u09A8\u09BF\u099F\u09C7\u0993 \u09B8\u09BE\u09A1\u09BC\u09BE \u0986\u09B8\u09C7\u09A8\u09BF (\u09A8\u09C7\u099F\u0993\u09DF\u09BE\u09B0\u09CD\u0995 \u09AC\u09BE \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u09B8\u09AE\u09B8\u09CD\u09AF\u09BE)")); }, 170000); })]).then(function (out) {
           setPh("\uD83D\uDCE5 \u0989\u09A4\u09CD\u09A4\u09B0 \u09AA\u09C7\u09DF\u09C7\u099B\u09BF, \u09AA\u09DC\u099B\u09BF");
-          var p = agParse(out);
+          var p = agParse(out), cut = p.say.indexOf("<tool ");
+          if (cut >= 0) {
+            msgs.push({ role: "assistant", content: out.slice(0, 500) }, { role: "user", content: "That tool call was cut off before </tool>, so nothing was done. For a long note use edit_long_note; for small changes use replace_text." });
+            return loop();
+          }
           if (!p.calls.length) return fin(p.say || "\u2705");
           if (p.say) { wait.remove(); bubble("a", p.say); wait = bubble("sys", "\u2026"); setPh(ph); }
           msgs.push({ role: "assistant", content: out });
