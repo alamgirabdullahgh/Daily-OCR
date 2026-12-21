@@ -5,7 +5,6 @@
   "use strict";
   var PDFJS = new URL("data/lib/pdf.min.js?v=1", document.baseURI).href; /* অ্যাপের ভেতরের কপি (pdf.js 3.11.174), নেট লাগে না */
   var PDFW = new URL("data/lib/pdf.worker.min.js?v=1", document.baseURI).href;
-  var PDFLIB = new URL("data/lib/pdf-lib.min.js?v=1", document.baseURI).href;
   var box = null, run = null;
 
   function $(s) { return box.querySelector(s); }
@@ -38,8 +37,11 @@
 
   /* ---------- মূল কাজ ---------- */
   /* PDF → JPG: 150 DPI, মান ০.৮ (খুব বড় পাতা ১.৬ কোটি পিক্সেলে সীমিত) */
-  async function pageJpg(pdf, n) {
-    var pg = await pdf.getPage(n), v = pg.getViewport({ scale: 150 / 72 }), px = v.width * v.height;
+  async function pageJpg(pdf, n, img) {
+    var pg = await pdf.getPage(n), v = pg.getViewport({ scale: 150 / 72 }), px;
+    /* ছবি-ইনপুট: আগের মতো প্রস্থ ১৫০০-র কাছে (১ থেকে ২.৫ গুণ) */
+    if (img) v = pg.getViewport({ scale: Math.max(1, Math.min(2.5, 1500 / pg.getViewport({ scale: 1 }).width)) });
+    px = v.width * v.height;
     if (px > 16e6) v = pg.getViewport({ scale: 150 / 72 * Math.sqrt(16e6 / px) });
     var cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
     var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -62,7 +64,7 @@
     function tick() {
       if (dead || !run || run.stop) return;
       var el = Math.round((Date.now() - t0) / 1000), left = doneCnt ? Math.round(el / doneCnt * (cnt - doneCnt)) : 0;
-      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · Image " + bn(pathCnt.image) + ", PDF " + bn(pathCnt.pdf) + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
+      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · Image " + bn(pathCnt.image) + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
     }
     var tkr = 0;
     var rq = 0, rw = [];
@@ -80,41 +82,24 @@
         if (oq < 500) go(); else ow.push(go);
       });
     }
-    async function onl(du, n, ext) {
+    async function onl(du, n) {
       if (!plug("SiteOcr")) throw new Error("OCR works only in the app (APK)");
       var b64 = du.indexOf(",") >= 0 ? du.split(",")[1] : du, err = null;
       for (var k = 0; k < 3 && !stp(); k++) {
-        try { var r = await ol(function () { return plug("SiteOcr").ocr({ b64: b64, name: "page-" + n + "." + (ext || "jpg") }); }); var t = String(r && r.text || "").trim(); if (t) return t; err = null; }
+        try { var r = await ol(function () { return plug("SiteOcr").ocr({ b64: b64, name: "page-" + n + ".jpg" }); }); var t = String(r && r.text || "").trim(); if (t) return t; err = null; }
         catch (e) { err = e; }
         await new Promise(function (z) { setTimeout(z, 2000 * (k + 1)); });
       }
       if (err || stp()) throw err || new Error("Stopped");
       return "";
     }
-    /* সাইট যেমন আসল ফাইল হুবহু পাঠায়, তেমনি প্রতিটি পৃষ্ঠার এক-পৃষ্ঠার PDF (আঁকা ছবি নয়) পাঠানো; না হলে আগের ছবি-পথ */
-    var srcP = null;
-    async function pagePdf(n) {
-      if (!o.raw) return "";
-      if (!srcP) srcP = (async function () { if (!window.PDFLib) await loadScript(PDFLIB); return window.PDFLib.PDFDocument.load(o.raw, { ignoreEncryption: true }); })().catch(function () { return null; });
-      var srcDoc = await srcP;
-      if (!srcDoc) return "";
-      var d = await window.PDFLib.PDFDocument.create(), cp = await d.copyPages(srcDoc, [n - 1]); d.addPage(cp[0]);
-      return await d.saveAsBase64();
-    }
-    var pathCnt = { image: 0, pdf: 0 };
+    var pathCnt = { image: 0 };
     async function one(n) {
       try {
-        var pg = await pdf.getPage(n), t = "";
-        /* আগে পাতা → JPG (150 DPI, মান ০.৮) → OCR; লেখা না এলে এক-পৃষ্ঠার PDF */
-        try {
-          var du = await rl(async function () { var bl = await pageJpg(pdf, n); return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result)); }; fr.onerror = no; fr.readAsDataURL(bl); }); });
-          thumbs[n] = du; pathCnt.image++; barUp(); t = await onl(du, n);
-        } catch (e) { if (stp() || (e && e.fatal)) throw e; t = ""; lastErr[n] = "Page " + bn(n) + ": " + (e && e.message || e); }
-        if (!t) {
-          var pb = await rl(function () { return pagePdf(n); });
-          if (pb) { pathCnt.pdf++; t = await onl(pb, n, "pdf"); }
-        }
-        pg.cleanup(); return t;
+        /* পাতা → JPG → OCR; ব্যর্থ হলে ত্রুটি ওঠে, oneRetry আবার চেষ্টা করে */
+        var du = await rl(async function () { var bl = await pageJpg(pdf, n, !o.raw); return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result)); }; fr.onerror = no; fr.readAsDataURL(bl); }); });
+        thumbs[n] = du; pathCnt.image++; barUp();
+        return await onl(du, n);
       } catch (e) { if (e && e.fatal) throw e; lastErr[n] = "Page " + bn(n) + ": " + (e && e.message || e); return null; }
     }
     /* কোনো পৃষ্ঠা যেন বাদ না পড়ে: ব্যর্থ হলে বারবার (বাড়তে থাকা বিরতিতে, সর্বোচ্চ ৩০ দফা) চেষ্টা; তবু না হলে সেখানেই থেমে নোটে সেভ রাখে, পরে সেখান থেকে চলে */

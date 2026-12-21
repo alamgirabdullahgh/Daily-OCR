@@ -34,6 +34,11 @@ jobs:
         run: |
           mkdir www
           cp -r index.html app.js note.js note.css pdfocr.js pdfocr.css tts.js ttstok.enc.js login.js account.js boot.js style.css sw.js manifest.webmanifest icons fonts data www/
+          # বড় আইকন APK-তে লাগে না (ওয়েবের জন্য রিপোতে থাকে)
+          rm www/icons/icon-512.png
+          sed -i 's#"icons/icon-512.png",##' www/sw.js
+          python3 -c "import json;p='www/manifest.webmanifest';m=json.load(open(p,encoding='utf-8'));m['icons']=[i for i in m['icons'] if 'icon-512' not in i['src']];json.dump(m,open(p,'w',encoding='utf-8'),ensure_ascii=False)"
+          ! grep -q icon-512 www/sw.js www/manifest.webmanifest
           # প্রতিটি বিল্ডের নম্বর অ্যাপে বসে (অ্যাপের আপডেট-যাচাইয়ের সাথে মেলাতে)
           sed -i "s/__BUILD_ID__/${{ github.run_number }}/" www/app.js
       - name: Minify web files
@@ -51,6 +56,12 @@ jobs:
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap add android
           npx cap sync android
+      - name: Plain splash screen (no Capacitor logo images)
+        run: |
+          R=android/app/src/main/res
+          find $R -name 'splash.png' -delete
+          mkdir -p $R/drawable
+          printf '<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#0D1C17"/></shape>\n' > $R/drawable/splash.xml
       - name: Add updater, fixed signing key and version
         run: |
           # স্থির সাইনিং কী: একই কী দিয়ে সই, তাই নতুন সংস্করণ আগেরটার ওপরেই ইনস্টল হয়
