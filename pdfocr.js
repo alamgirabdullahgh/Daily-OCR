@@ -546,7 +546,7 @@
       if (r.fin) { $(".po-bar i").style.width = "100%"; status("✅ Done — saved to Note “" + r.title + "” (" + bn(r.cnt) + " pages, " + bn(m) + "m " + bn(sc) + "s" + ")"); }
       else if (r.err) status("⚠ Stopped — " + r.err + ". Done up to page " + bn(r.next - 1) + "; try again later.", true);
       else status("Stopped — saved to Note up to page " + bn(r.next - 1) + ". Start again with the same file to continue.");
-      $(".po-open").textContent = "📝 Open Note"; $(".po-open").hidden = !r.noteId; $(".po-open").onclick = function () { location.hash = "#note/" + r.noteId; };
+      $(".po-open").textContent = "📝 Open Note"; $(".po-open").hidden = !r.noteId || !!$(".po-cur .po-bn:not([hidden])"); /* উপরের কার্ডে বোতাম থাকলে নিচেরটা নয় */ $(".po-open").onclick = function () { location.hash = "#note/" + r.noteId; };
     }
 
     if (!batch && segs.length > 1) {
