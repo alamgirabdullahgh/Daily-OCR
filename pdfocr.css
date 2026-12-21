@@ -198,9 +198,6 @@ html:has(#drPdfOcr:not([hidden])) body{overflow:hidden}
 .po-card .po-sc input.po-pl{align-self:stretch;height:auto;margin:0;padding:0 8px;border:0;border-radius:0;background:var(--card-bg,#fff)}
 
 /* বিজ্ঞাপন-ব্যানার (নেভ-বারের ওপরে ভাসে): থাকলে পাতার নিচে সেই জায়গা ফাঁকা রাখে */
-html.has-ad body.is-home{padding-bottom:calc(60px + env(safe-area-inset-bottom) + var(--ad-h,0px))}
-html.has-ad .nt-root{bottom:calc(60px + env(safe-area-inset-bottom,0px) + var(--ad-h,0px))}
-html.kb.has-ad body.is-home{padding-bottom:0}
 
 /* v27: আইকন ছোট; Page ঘর ও Reset সমান আধা-আধা (Page লেখা বাঁয়ে, বাকিটা ফিল্ড); স্ট্যাটাস মাঝখানে, প্রগ্রেস বার + দুই বোতাম নেভ-বারের ঠিক ওপরে */
 #drPdfOcr .po-head img{width:46px;height:46px;border-radius:13px}
