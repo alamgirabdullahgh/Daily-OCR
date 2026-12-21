@@ -37,6 +37,25 @@
   }
 
   /* ---------- মূল কাজ ---------- */
+  /* ফলাফল-কার্ডের ছোট ছবি */
+  function thumbUrl(pg) {
+    var v1 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 220 / v1.width }), cv = document.createElement("canvas");
+    cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+    var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    return pg.render({ canvasContext: ctx, viewport: v }).promise.then(function () { return cv.toDataURL("image/jpeg", 0.8); });
+  }
+  /* PDF → JPG: 150 DPI, মান ০.৮ (খুব বড় পাতা ১.৬ কোটি পিক্সেলে সীমিত) */
+  async function pageJpg(pdf, n) {
+    var pg = await pdf.getPage(n), v = pg.getViewport({ scale: 150 / 72 }), px = v.width * v.height;
+    if (px > 16e6) v = pg.getViewport({ scale: 150 / 72 * Math.sqrt(16e6 / px) });
+    var cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+    var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: ctx, viewport: v }).promise;
+    var b = await new Promise(function (ok) { cv.toBlob(ok, "image/jpeg", 0.8); });
+    cv.width = cv.height = 0; pg.cleanup();
+    if (!b) throw new Error("No image");
+    return b;
+  }
   function renderCanvas(pg) {
     var v1 = pg.getViewport({ scale: 1 }), sc = Math.max(1, Math.min(2.5, 1500 / v1.width)), v = pg.getViewport({ scale: sc });
     var cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
@@ -46,18 +65,18 @@
 
   async function ocrJob(o) {
     var pdf = o.pdf, total = o.to || pdf.numPages, text = o.text, title = o.title, noteId = o.noteId, failMsg = "";
-    var rendCnt = 0, halt = false, thumbs = {}, lastErr = {}, retrying = {};
+    var halt = false, thumbs = {}, lastErr = {}, retrying = {};
     function stp() { return run.stop || halt; }
     var res = {}, nextSave = o.from, doneCnt = 0, lastSaved = o.from, t0 = Date.now();
     function save(next, done) {
       return window.DRNOTE.put({ id: noteId || undefined, title: title, text: text, ocr: o.part ? undefined : { total: total, next: next, lang: "ara+ben+eng", done: !!done } }).then(function (id) { noteId = id; if (o.onNote) o.onNote(id); });
     }
     function flush() { while (res[nextSave] !== undefined) { text += "\n\n" + res[nextSave]; delete res[nextSave]; nextSave++; } }
-    var parallel = 99, tConv = 0, cnt = total - o.from + 1, dead = false, stopP = new Promise(function (r) { run.onStop = r; });
+    var parallel = 99, cnt = total - o.from + 1, dead = false, stopP = new Promise(function (r) { run.onStop = r; });
     function tick() {
       if (dead || !run || run.stop) return;
       var el = Math.round((Date.now() - t0) / 1000), left = doneCnt ? Math.round(el / doneCnt * (cnt - doneCnt)) : 0;
-      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · Images " + bn(rendCnt) + " · Path: Site " + bn(pathCnt.site) + ", PDF " + bn(pathCnt.pdf) + ", Canvas " + bn(pathCnt.canvas) + (p2jErr ? " · Site error: " + p2jErr : "") + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
+      status("Page " + bn(doneCnt) + " / " + bn(cnt) + " done · " + bn(el) + "s" + (doneCnt ? " · ~" + bn(Math.floor(left / 60)) + "m " + bn(left % 60) + "s left" : "") + " · PDF " + bn(pathCnt.pdf) + ", Image " + bn(pathCnt.canvas) + (Object.keys(retrying).length ? " · ⏳ " + bn(Object.keys(retrying).length) +  " page(s) retrying" : ""));
     }
     var tkr = 0;
     var rq = 0, rw = [];
@@ -79,7 +98,7 @@
       if (!plug("SiteOcr")) throw new Error("OCR works only in the app (APK)");
       var b64 = du.indexOf(",") >= 0 ? du.split(",")[1] : du, err = null;
       for (var k = 0; k < 3 && !stp(); k++) {
-        try { var r = await ol(function () { return plug("SiteOcr").ocr({ b64: b64, name: siteName[n] && !ext ? siteName[n] : "page-" + n + "." + (ext || "jpg") }); }); var t = String(r && r.text || "").trim(); if (t) return t; err = null; }
+        try { var r = await ol(function () { return plug("SiteOcr").ocr({ b64: b64, name: "page-" + n + "." + (ext || "jpg") }); }); var t = String(r && r.text || "").trim(); if (t) return t; err = null; }
         catch (e) { err = e; }
         await new Promise(function (z) { setTimeout(z, 2000 * (k + 1)); });
       }
@@ -87,37 +106,25 @@
       return "";
     }
     /* সাইট যেমন আসল ফাইল হুবহু পাঠায়, তেমনি প্রতিটি পৃষ্ঠার এক-পৃষ্ঠার PDF (আঁকা ছবি নয়) পাঠানো; না হলে আগের ছবি-পথ */
-    var srcDoc = null, srcTried = false;
+    var srcP = null;
     async function pagePdf(n) {
       if (!o.raw) return "";
-      if (!srcTried) { srcTried = true; try { if (!window.PDFLib) await loadScript(PDFLIB); srcDoc = await window.PDFLib.PDFDocument.load(o.raw, { ignoreEncryption: true }); } catch (e) { srcDoc = null; } }
+      if (!srcP) srcP = (async function () { if (!window.PDFLib) await loadScript(PDFLIB); return window.PDFLib.PDFDocument.load(o.raw, { ignoreEncryption: true }); })().catch(function () { return null; });
+      var srcDoc = await srcP;
       if (!srcDoc) return "";
       var d = await window.PDFLib.PDFDocument.create(), cp = await d.copyPages(srcDoc, [n - 1]); d.addPage(cp[0]);
       return await d.saveAsBase64();
     }
-    /* pdf2jpg.online-এর হুবহু রূপান্তর-কোড (data/p2j): পৃষ্ঠা → JPG (150 DPI, মান ০.৮), তারপর সাইটের মতোই OCR-এ */
-    var rawFile = null, p2j = null, siteName = {}; var pathCnt = { site: 0, pdf: 0, canvas: 0 }, p2jErr = "";
-    async function siteJpg(n) {
-      if (!o.raw) return "";
-      if (!p2j) p2j = import(new URL("data/p2j/pdf.js", document.baseURI).href);
-      var m = await p2j; if (!rawFile) rawFile = new File([o.raw], "book.pdf", { type: "application/pdf" });
-      var pages = await m.convertPdf(rawFile, { dpi: 150, quality: 0.8, range: String(n) });
-      if (!pages || !pages[0]) return "";
-      var pg = pages[0]; siteName[n] = pg.name;
-      return await new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result)); }; fr.onerror = no; fr.readAsDataURL(pg.blob); });
-    }
+    var pathCnt = { pdf: 0, canvas: 0 };
     async function one(n) {
       try {
         var pg = await pdf.getPage(n), t = "";
         if (!t) {
-          try { var sj = await rl(function () { return siteJpg(n); }); if (sj) { thumbs[n] = sj; rendCnt++; if (rendCnt === cnt) tConv = Math.round((Date.now() - t0) / 1000); barUp(); pathCnt.site++; t = await onl(sj, n); } } catch (e) { if (stp()) throw e; t = ""; p2jErr = p2jErr || String(e && e.message || e).slice(0, 90); }
-        }
-        if (!t) {
-          try { var pb = await rl(function () { return pagePdf(n); }); if (pb) { pathCnt.pdf++; t = await onl(pb, n, "pdf"); } } catch (e) { if (stp()) throw e; t = ""; }
+          try { var pb = await rl(function () { return pagePdf(n); }); if (pb) { pathCnt.pdf++; t = await onl(pb, n, "pdf"); if (t) { thumbs[n] = await rl(function () { return thumbUrl(pg); }).catch(function () { return ""; }); } } } catch (e) { if (stp()) throw e; t = ""; }
         }
         if (!t) {
           var du = await rl(async function () { var c0 = await renderCanvas(pg); var u = c0.toDataURL("image/jpeg", 0.85); c0.width = c0.height = 0; return u; });
-          rendCnt++; pathCnt.canvas++; barUp(); t = await onl(du, n);
+          thumbs[n] = du; pathCnt.canvas++; barUp(); t = await onl(du, n);
         }
         pg.cleanup(); return t;
       } catch (e) { if (e && e.fatal) throw e; lastErr[n] = "Page " + bn(n) + ": " + (e && e.message || e); return null; }
@@ -136,7 +143,7 @@
     /* একসাথে কয়েকটা পৃষ্ঠা; কোনো পৃষ্ঠা না পড়া গেলে সেখানেই থামে, যেন পরে সেখান থেকে চালানো যায় */
     var inflight = new Set(), n = o.from;
     function barUp() { /* অগ্রগতি = শেষ হওয়া পৃষ্ঠার সংখ্যা (ক্রম নির্বিশেষে); অনলাইনে ছবি বানানোও কিছুটা ধরা হয় */
-      var all = Math.max(1, total - o.from + 1), pc = (rendCnt * 0.2 + doneCnt * 0.8) / all;
+      var all = Math.max(1, total - o.from + 1), pc = doneCnt / all;
       $(".po-bar i").style.width = Math.min(99, Math.round(pc * 100)) + "%";
     }
     function launch(n) {
@@ -160,7 +167,7 @@
     dead = run.stop; flush(); clearInterval(tkr);
     var fin = nextSave > total;
     if (noteId || nextSave > o.from) await save(nextSave, fin);
-    return { err: failMsg, noteId: noteId, fin: fin, next: nextSave, total: total, cnt: cnt, part: !!o.part, title: title, conv: tConv, secs: Math.round((Date.now() - t0) / 1000) };
+    return { err: failMsg, noteId: noteId, fin: fin, next: nextSave, total: total, cnt: cnt, part: !!o.part, title: title, secs: Math.round((Date.now() - t0) / 1000) };
   }
 
 
@@ -198,7 +205,6 @@
     var total = o.to || o.pdf.numPages, from = o.from, cnt = total - from + 1, t0 = Date.now(), got = {}, done = 0, failMsg = "", nx = from;
     if (!o.raw) throw new Error("Cannot make images from this file");
     var base = String(o.title).replace(/[^\p{L}\p{M}\p{N}\u200c\u200d ._-]+/gu, " ").replace(/\s+/g, " ").trim() || "pdf", bad = false;
-    var m = await import(new URL("data/p2j/pdf.js", document.baseURI).href), rf = new File([o.raw], "book.pdf", { type: "application/pdf" });
     function tick() { var el = Math.round((Date.now() - t0) / 1000); status("Images " + bn(done) + " / " + bn(cnt) + " · " + bn(el) + "s"); }
     var tk = setInterval(function () { if (run && !run.stop) tick(); }, 500); tick();
     async function worker() {
@@ -207,11 +213,11 @@
         var pg = null, err = null;
         /* কোনো পৃষ্ঠা বাদ যাবে না: ব্যর্থ হলে আবার চেষ্টা */
         for (var a = 0; a < 8 && !run.stop; a++) {
-          try { pg = await m.convertPdf(rf, { dpi: 150, quality: 0.8, range: String(k) }); if (pg && pg[0]) break; err = new Error("No image"); pg = null; } catch (e) { err = e; pg = null; }
+          try { pg = await pageJpg(o.pdf, k); break; } catch (e) { err = e; pg = null; }
           await sleepMs(1000 * (a + 1));
         }
         if (!pg) { if (run.stop) return; failMsg = failMsg || "Page " + bn(k) + ": " + (err && err.message || err); bad = true; return; }
-        got[k] = pg[0].blob; done++; runTile(k, base + "-" + ("000" + k).slice(-3) + ".jpg", pg[0].blob);
+        got[k] = pg; done++; runTile(k, base + "-" + ("000" + k).slice(-3) + ".jpg", pg);
         $(".po-bar i").style.width = Math.min(99, Math.round(done / cnt * 100)) + "%";
       }
     }
@@ -549,7 +555,7 @@
         $(".po-zip").hidden = true;
         return;
       }
-      if (r.fin) { $(".po-bar i").style.width = "100%"; status("✅ Done — saved to Note “" + r.title + "” (" + bn(r.cnt) + " pages, " + bn(m) + "m " + bn(sc) + "s" + (r.conv ? "; images in " + bn(r.conv) + "s" : "") + ")"); }
+      if (r.fin) { $(".po-bar i").style.width = "100%"; status("✅ Done — saved to Note “" + r.title + "” (" + bn(r.cnt) + " pages, " + bn(m) + "m " + bn(sc) + "s" + ")"); }
       else if (r.err) status("⚠ Stopped — " + r.err + ". Done up to page " + bn(r.next - 1) + "; try again later.", true);
       else status("Stopped — saved to Note up to page " + bn(r.next - 1) + ". Start again with the same file to continue.");
       $(".po-open").textContent = "📝 Open Note"; $(".po-open").hidden = !r.noteId; $(".po-open").onclick = function () { location.hash = "#note/" + r.noteId; };
@@ -593,15 +599,14 @@
     })().catch(function (e) { status("⚠ " + (e && e.message || e), true); }).then(finish);
   }
 
-  /* পাতা খোলার সময়ই পেছনে pdf.js লোড (শুরু চাপার আগে তৈরি); ছবি-রূপান্তরের কোডও আগাম আনা */
-  /* ⚠ data/p2j/pdf.js (v5) নিজেই window.pdfjsLib বসায়; তাই আমাদের pdf.js 3.11 লোড হওয়ামাত্র আলাদা চলকে (pdf3) রাখি, আর p2j তার পরে আনি */
+  /* পাতা খোলার সময়ই পেছনে pdf.js লোড (শুরু চাপার আগে তৈরি) */
   var pdf3 = null, libP = null;
   function lib() {
     if (!libP) libP = loadScript(PDFJS).then(function () { pdf3 = window.pdfjsLib; }, function (e) { libP = null; throw e; });
     return libP;
   }
   var warmed = false;
-  function warm() { if (warmed) return; warmed = true; lib().then(function () { return import(new URL("data/p2j/pdf.js", document.baseURI).href); }).catch(function () {}); }
+  function warm() { if (warmed) return; warmed = true; lib().catch(function () {}); }
   function show() { build(); warm(); fit(); requestAnimationFrame(fit); setTimeout(fit, 250); setTimeout(fit, 800); setTimeout(fit, 1800); }
   function build() {
     if (box) return;
