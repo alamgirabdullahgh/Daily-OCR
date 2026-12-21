@@ -567,7 +567,7 @@
         if (!busy.test(String(e && e.message || e))) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]");
         i++; if (i >= ms.length) { i = 0; round++; if (round >= 2) throw new Error(String(e && e.message || e) + " [" + trail.join("; ") + "]"); }
         if (window.__agSt) window.__agSt("\u26A0 Gemini \u09AC\u09CD\u09AF\u09B8\u09CD\u09A4/\u09B8\u09C0\u09AE\u09BE (" + String(e && e.message || e).slice(0, 40) + ") \u2014 " + ms[i] + " \u09AE\u09A1\u09C7\u09B2\u09C7 \u0986\u09AC\u09BE\u09B0 \u099A\u09C7\u09B7\u09CD\u099F\u09BE\u2026");
-        return new Promise(function (r) { setTimeout(r, 15000); }).then(go);
+        return new Promise(function (r) { setTimeout(r, i === 0 ? 15000 : 0); }).then(go);   // সব মডেল আটকালে তবেই ১৫ সেকেন্ড
       });
     }
     return go();

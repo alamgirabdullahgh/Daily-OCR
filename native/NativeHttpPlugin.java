@@ -185,14 +185,15 @@ public class NativeHttpPlugin extends Plugin {
         HashSet<String> retried = new HashSet<>();
         boolean stopAll = false;
         List<String> cl = candidates(key);
+        // এক মডেল ব্যর্থ হলে সাথে সাথে পরেরটা; সব আটকে গেলে তবেই ১৫ সেকেন্ড বিরতি দিয়ে আরেক দফা
+        for (int round = 0; round < 2 && resp == null && !stopAll; round++) {
+        if (round > 0) { Thread.sleep(15000); deadline += 15000; tried = 0; cooled = 0; retried.clear(); }
         for (String mdl : cl) {
             if (coolLeft(mdl) > 0) { cooled++; continue; }
             boolean again = true;
             while (again) {
                 again = false;
                 if (tried >= 14 || System.currentTimeMillis() > deadline) break;
-                // মডেল বদলানো/আবার চেষ্টার আগে ১৫ সেকেন্ড বিরতি (বিরতিটা মোট সময়সীমার বাইরে)
-                if (!lastErr.isEmpty()) { Thread.sleep(15000); deadline += 15000; }
                 tried++;
                 HttpURLConnection cn = null;
                 try {
@@ -238,6 +239,7 @@ public class NativeHttpPlugin extends Plugin {
                 if (resp != null || stopAll) break;
             }
             if (resp != null || stopAll || tried >= 14 || System.currentTimeMillis() > deadline) break;
+        }
         }
         if (resp == null && !stopAll) {
             long left = 0L;
