@@ -15,4 +15,4 @@ jobs:
           pip install -q playwright requests pillow && playwright install --with-deps chromium >/dev/null
           python tools/ocrtest/t.py
           git config user.name Claude && git config user.email noreply@anthropic.com
-          git add tools/ocrtest/result.json && git commit -qm "OCR test result" && git push -q
+          git add tools/ocrtest/*.json && git commit -qm "OCR test result" && git push -q

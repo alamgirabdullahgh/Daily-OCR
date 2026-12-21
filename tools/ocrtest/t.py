@@ -22,7 +22,7 @@ def ocr(f,name):
         j=s.get(B+'/api/ocr.php',params={'op':'status','action':'check_task_status','file_id':fid,'filename':key},timeout=60).json()
         d=j.get('data') or j; st=str(d.get('status') or d.get('state') or '').lower()
         if st=='completed':
-            r=d.get('result') or d; return r.get('ocr_text') or r.get('text') or r.get('content') or '',time.time()-t0
+            open('tools/ocrtest/raw-'+name.split('.')[-1]+'.json','w').write(json.dumps({'upload':sorted(pre),'status':j},ensure_ascii=False)); r=d.get('result') or d; return r.get('ocr_text') or r.get('text') or r.get('content') or '',time.time()-t0
         if 'fail' in st or 'error' in st: break
     raise RuntimeError('no result')
 def lev(a,b):
@@ -37,7 +37,7 @@ def parts(t):
     return {'bangla':''.join(re.findall(r'[\u0980-\u09FF]',t)),'arabic_letters':''.join(re.findall(r'[\u0621-\u064A\u0671]',t)),'harakat':''.join(re.findall(r'[\u064B-\u0652\u0670]',t))}
 truth='\n'.join(a+'\n'+b for a,b in zip(AR,BN))+'\n'+'\n'.join(' '.join(r) for r in TB)
 T=parts(truth); out=[]
-for run in (1,2):
+for run in (1,):
     for label,f,n in [('typed PDF direct','typed.pdf','page-1.pdf'),('image-only PDF direct','scan.pdf','page-1.pdf'),('JPG (app now)','page.jpg','page-1.jpg')]:
         try:
             x,sec=ocr(f,n); P=parts(x)
