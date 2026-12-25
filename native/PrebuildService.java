@@ -24,7 +24,7 @@ public class PrebuildService extends Service {
     public int onStartCommand(Intent in, int flags, int startId) {
         String t = in == null ? null : in.getStringExtra("text");
         try {
-            Notification n = notif(this, t == null ? "PDF to OCR চলছে" : t);
+            Notification n = notif(this, t == null ? "Daily OCR চলছে" : t);
             if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             else startForeground(NID, n);
         } catch (Exception e) { }
@@ -49,9 +49,9 @@ public class PrebuildService extends Service {
     static Notification notif(Context c, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
-            nm.createNotificationChannel(new NotificationChannel(CH, "PDF to OCR কাজ", NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(CH, "Daily OCR কাজ", NotificationManager.IMPORTANCE_LOW));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("PDF to OCR").setContentText(text).setOngoing(true).setOnlyAlertOnce(true);
+        b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Daily OCR").setContentText(text).setOngoing(true).setOnlyAlertOnce(true);
         return b.build();
     }
 

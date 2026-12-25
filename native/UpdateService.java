@@ -67,7 +67,7 @@ public class UpdateService extends Service {
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
             nm.createNotificationChannel(new NotificationChannel(CH, "অ্যাপ আপডেট", NotificationManager.IMPORTANCE_LOW));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-        b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("PDF to OCR আপডেট হচ্ছে")
+        b.setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Daily OCR আপডেট হচ্ছে")
                 .setContentText(pct + "%").setOngoing(true).setOnlyAlertOnce(true).setProgress(100, pct, false);
         return b.build();
     }

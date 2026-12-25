@@ -12,18 +12,18 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-// অ্যাপের নিজের APK "PDF to OCR 18.4MB.apk" নামে শেয়ার করতে দেয় (সাইজ APK থেকে প্রতিবার হিসাব হয়):
+// অ্যাপের নিজের APK "Daily OCR 18.4MB.apk" নামে শেয়ার করতে দেয় (সাইজ APK থেকে প্রতিবার হিসাব হয়):
 // শেয়ার-শিটে ও যাকে পাঠানো হয় তার ফোনে এই নামই দেখায়
 public class ApkShareProvider extends ContentProvider {
-    public static final String NAME = "PDF to OCR.apk";
+    public static final String NAME = "Daily OCR.apk";
 
-    // সাইজ দশমিক MB (১০০০×১০০০) — WhatsApp/শেয়ার-শিটও এভাবেই দেখায়, তাই নাম ও দেখানো সাইজ মেলে। নামের সাথে সাইজ: "PDF to OCR 18.4MB.apk" (ব্রাকেট নেই, সংখ্যা ও MB লাগানো)
+    // সাইজ দশমিক MB (১০০০×১০০০) — WhatsApp/শেয়ার-শিটও এভাবেই দেখায়, তাই নাম ও দেখানো সাইজ মেলে। নামের সাথে সাইজ: "Daily OCR 18.4MB.apk" (ব্রাকেট নেই, সংখ্যা ও MB লাগানো)
     static String displayName(Context c) {
         long len = new File(c.getApplicationInfo().sourceDir).length();
         if (len <= 0) return NAME;
         double mb = len / 1000000.0;
         String size = mb >= 100 ? String.valueOf(Math.round(mb)) : String.format(java.util.Locale.US, "%.1f", mb);
-        return "PDF to OCR " + size + "MB.apk";
+        return "Daily OCR " + size + "MB.apk";
     }
 
     public static Uri uri(Context c) {

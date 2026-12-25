@@ -1,6 +1,6 @@
 {
-  "name": "PDF to OCR",
-  "short_name": "PDF to OCR",
+  "name": "Daily OCR",
+  "short_name": "Daily OCR",
   "description": "PDF/ছবি থেকে লেখা বের করে Daily Note-এ জমা",
   "lang": "bn",
   "start_url": "./",

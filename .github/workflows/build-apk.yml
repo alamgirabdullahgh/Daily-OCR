@@ -123,6 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk PDF-to-OCR.apk
+          cp android/app/build/outputs/apk/release/app-release.apk DailyOCR.apk
+          cp DailyOCR.apk PDF-to-OCR.apk   # পুরনো ডাউনলোড লিংক যেন না ভাঙে
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create "v1.0.${{ github.run_number }}" PDF-to-OCR.apk --title "PDF to OCR v1.0.${{ github.run_number }}" --notes "ডাউনলোড করে ফোনে ইনস্টল করুন। অ্যাপের ভেতর থেকেও নিজে আপডেট হয়।" --latest
+          gh release create "v1.0.${{ github.run_number }}" DailyOCR.apk PDF-to-OCR.apk --title "Daily OCR v1.0.${{ github.run_number }}" --notes "ডাউনলোড করে ফোনে ইনস্টল করুন। অ্যাপের ভেতর থেকেও নিজে আপডেট হয়।" --latest

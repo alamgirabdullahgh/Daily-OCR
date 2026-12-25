@@ -1,4 +1,4 @@
-/* PDF to OCR: পাতা বদল, ফেরার তীর, ফাইল সেভ ও অ্যাপ আপডেট। ডেইলি রুকিয়ার অব্যবহৃত কোড বাদ (লাগলে গিট-ইতিহাসে আছে)। */
+/* Daily OCR: পাতা বদল, ফেরার তীর, ফাইল সেভ ও অ্যাপ আপডেট। ডেইলি রুকিয়ার অব্যবহৃত কোড বাদ (লাগলে গিট-ইতিহাসে আছে)। */
 (()=>{"use strict";
 const $=i=>document.getElementById(i);
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
@@ -57,7 +57,7 @@ drShell();
 function drUpdater(){
  const shr=$("drMenu"),fl=$("drUfl"),btn=$("drUbtn"),ph=$("drUph"),pt=$("drUpt");
  const C=window.Capacitor,P=C&&C.Plugins&&C.Plugins.AppUpdater,native=!!(C&&C.isNativePlatform&&C.isNativePlatform()&&P);
- const NAME="PDF to OCR",WEB=location.href.split("#")[0];
+ const NAME="Daily OCR",WEB=location.href.split("#")[0];
  shr.onclick=async()=>{
   if(native){try{await P.share();return}catch(e){}}
   try{if(navigator.share){await navigator.share({title:NAME,url:WEB});return}}catch(e){return}
