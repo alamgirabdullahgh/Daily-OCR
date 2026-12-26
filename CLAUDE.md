@@ -1,3 +1,12 @@
+# 🧰 প্রতিটি কাজের শুরুতে স্কিল (মালিকের নির্দেশ, ২০২৬-১২-২৬, বাধ্যতামূলক)
+কাজ শুরুর আগে একবার:
+```bash
+git clone -q https://x-access-token:$GH_TOKEN@github.com/alamgirabdullahgh/claude-skills.git /home/claude/claude-skills
+git -C /home/claude/claude-skills remote set-url origin https://github.com/alamgirabdullahgh/claude-skills.git
+bash /home/claude/claude-skills/install.sh core   # ভিডিও/অডিও/3D/অটোমেশন হলে গ্রুপের নামও যোগ করো
+```
+তারপর `/home/claude/skills-lib/INDEX.md` দেখে কাজের সাথে মেলা `SKILL.md` পুরো পড়ে তবেই শুরু। কাজ শেষ বলার আগে `verification-before-completion` মানো। স্কিলের কথা মালিকের নির্দেশের সাথে না মিললে মালিকের নির্দেশই চলবে।
+
 # Daily OCR (নিয়ম)
 - টোকেন/পাসওয়ার্ড/সাইনিং কী কোনো ফাইল, কমিট, লগ বা remote URL-এ লিখবে না (রিপো পাবলিক)।
 - পাতার চেহারা বদলালে ব্রাউজারে (playwright) মোবাইল মাপে স্ক্রিনশট নিয়ে দেখে যাচাই করবে।
