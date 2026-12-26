@@ -33,7 +33,7 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir www
-          cp -r index.html app.js note.js note.css pdfocr.js pdfocr.css tts.js ttstok.enc.js login.js account.js boot.js style.css sw.js manifest.webmanifest icons fonts data www/
+          cp -r index.html app.js note.js note.css pdfocr.js pdfocr.css tts.js notesync.js ttstok.enc.js login.js account.js boot.js style.css sw.js manifest.webmanifest icons fonts data www/
           # বড় আইকন APK-তে লাগে না (ওয়েবের জন্য রিপোতে থাকে)
           rm www/icons/icon-512.png
           sed -i 's#"icons/icon-512.png",##' www/sw.js
